@@ -12,7 +12,8 @@ const categories = ["All", "India", "Global", "War", "Economy"];
 
 export default function Home() {
   const [activeCategory, setActiveCategory] = useState(0);
-  const { featured, grid, loading, error } = useNewsData();
+  const categoryName = categories[activeCategory] || 'All';
+  const { featured, grid, loading, error } = useNewsData(categoryName);
 
   return (
     <>
@@ -615,6 +616,7 @@ function Navbar({ activeCategory, setActiveCategory }: any) {
             key={i}
             className={activeCategory === i ? "active" : ""}
             onClick={() => setActiveCategory(i)}
+            style={{ cursor: 'pointer' }}
           >
             {c}
           </a>
@@ -710,6 +712,7 @@ function CategoryBar({ activeCategory, setActiveCategory }: any) {
           key={i}
           className={`cat-tab ${activeCategory === i ? "active" : ""}`}
           onClick={() => setActiveCategory(i)}
+          style={{ cursor: 'pointer' }}
         >
           {c}
         </div>
@@ -744,7 +747,7 @@ function FeaturedCard({ story }: any) {
 
   const ts = tagStyle(story.category?.toUpperCase() || 'GLOBAL');
   return (
-    <div className="featured-card">
+    <a href={story.link} target="_blank" rel="noopener noreferrer" className="featured-card" style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}>
       {story.imageUrl && (
         <div className="featured-img">
           <Image src={story.imageUrl} alt={story.title} fill className="object-cover" />
@@ -781,7 +784,7 @@ function FeaturedCard({ story }: any) {
           )}
         </div>
       </div>
-    </div>
+    </a>
   );
 }
 
@@ -791,7 +794,7 @@ function GridCard({ story }: any) {
 
   const ts = tagStyle(story.category?.toUpperCase() || 'GLOBAL');
   return (
-    <div className="grid-card">
+    <a href={story.link} target="_blank" rel="noopener noreferrer" className="grid-card" style={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}>
       {story.imageUrl && (
         <div className="grid-card-img">
           <Image src={story.imageUrl} alt={story.title} fill className="object-cover" />
@@ -813,7 +816,7 @@ function GridCard({ story }: any) {
           )}
         </div>
       </div>
-    </div>
+    </a>
   );
 }
 

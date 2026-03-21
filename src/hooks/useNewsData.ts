@@ -7,15 +7,17 @@ interface NewsState {
   featured: NewsItem | null;
   grid: NewsItem[];
   trending: NewsItem[];
+  allNews: NewsItem[];
   loading: boolean;
   error: string | null;
 }
 
-export function useNewsData() {
+export function useNewsData(category: string = 'All') {
   const [state, setState] = useState<NewsState>({
     featured: null,
     grid: [],
     trending: [],
+    allNews: [],
     loading: true,
     error: null
   });
@@ -23,6 +25,11 @@ export function useNewsData() {
   useEffect(() => {
     fetchAndProcessNews();
   }, []);
+
+  useEffect(() => {
+    // Filter news based on category
+    filterNewsByCategory(category);
+  }, [category, state.allNews]);
 
   async function fetchAndProcessNews() {
     try {
@@ -61,18 +68,15 @@ export function useNewsData() {
         return scoreB - scoreA;
       });
 
-      // Set featured story as the most relevant
-      const featured = sorted[0] || null;
-      const grid = sorted.slice(1, 5);
-      const trending = sorted.slice(0, 5);
-
-      setState({
-        featured,
-        grid,
-        trending,
+      setState(prev => ({
+        ...prev,
+        allNews: sorted,
         loading: false,
         error: null
-      });
+      }));
+
+      // Apply initial category filter
+      filterNewsByCategory('All', sorted);
     } catch (err) {
       console.error('Error fetching news:', err);
       setState(prev => ({
@@ -81,6 +85,28 @@ export function useNewsData() {
         loading: false
       }));
     }
+  }
+
+  function filterNewsByCategory(selectedCategory: string, newsItems?: NewsItem[]) {
+    const items = newsItems || state.allNews;
+
+    let filtered = items;
+    if (selectedCategory !== 'All') {
+      filtered = items.filter(
+        item => item.category?.toLowerCase() === selectedCategory.toLowerCase()
+      );
+    }
+
+    const featured = filtered[0] || null;
+    const grid = filtered.slice(1, 5);
+    const trending = filtered.slice(0, 5);
+
+    setState(prev => ({
+      ...prev,
+      featured,
+      grid,
+      trending
+    }));
   }
 
   return state;
