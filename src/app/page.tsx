@@ -1,23 +1,139 @@
-"use client";
+'use client';
 
-import Image from "next/image";
-import { useState } from "react";
-import { useNewsData } from "@/hooks/useNewsData";
-import NewsCard from "@/components/NewsCard";
-import IndiaRelevance from "@/components/IndiaRelevance";
+/**
+ * NewsCore - Home Page (Refactored for Enterprise)
+ *
+ * Main landing page of the NewsCore application.
+ * Composed of reusable, properly typed components following enterprise patterns.
+ *
+ * Architecture:
+ * - Component Composition: Uses extracted components for maintainability
+ * - Separation of Concerns: UI logic separated from data fetching
+ * - Type Safety: Full TypeScript with proper interfaces
+ * - Performance: Single hook for data fetching with caching
+ * - Accessibility: Semantic HTML and ARIA labels
+ */
 
-const categories = ["All", "India", "Global", "War", "Economy"];
+'use client';
 
-// Mock data removed - now fetching real news from API
+import React, { useState } from 'react';
+import { useNewsData } from '@/hooks/useNewsData';
+import { categories } from '@/config/app.config';
 
+// Layout Components
+import { Navbar, Ticker, Footer, CategoryNav } from '@/components';
+
+// Section Components
+import { Hero, AIPulse, TrendingPanel, Newsletter } from '@/components';
+
+// Card Components
+import { FeaturedCard, GridCard } from '@/components';
+
+// Styles
+import './styles/index.css';
+
+/**
+ * Main Home Page Component
+ *
+ * Responsibilities:
+ * 1. Manage active category state
+ * 2. Fetch news data via custom hook
+ * 3. Display loading/error states
+ * 4. Compose all page sections
+ */
 export default function Home() {
   const [activeCategory, setActiveCategory] = useState(0);
-  const categoryName = categories[activeCategory] || 'All';
+  const categoryName = categories[activeCategory] as string || 'All';
   const { featured, grid, loading, error } = useNewsData(categoryName);
 
+  // Error handling
+  if (error) {
+    return (
+      <div className="newscore-page error-state">
+        <Navbar activeCategory={activeCategory} onCategoryChange={setActiveCategory} />
+        <div className="error-container">
+          <h1>Something went wrong</h1>
+          <p>{error}</p>
+          <button onClick={() => window.location.reload()}>Retry</button>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
   return (
-    <>
-      <style>{`
+    <div className="newscore-page">
+      {/* Header Section */}
+      <Navbar activeCategory={activeCategory} onCategoryChange={setActiveCategory} />
+      <Ticker />
+
+      {/* Hero Section */}
+      <Hero />
+
+      {/* Category Navigation */}
+      <CategoryNav activeCategory={activeCategory} onCategoryChange={setActiveCategory} />
+
+      {/* Main Content */}
+      <main className="main-content">
+        <div className="main-layout">
+          {/* Primary Content Area */}
+          <div className="content-primary">
+            {/* Top Stories Section */}
+            <section aria-label="Top stories">
+              <div className="section-header">
+                <span className="section-label">Top Stories</span>
+                <div className="section-line" />
+              </div>
+
+              {loading ? (
+                <div className="loading-state">
+                  <p>Loading news...</p>
+                </div>
+              ) : (
+                <>
+                  {/* Featured Story */}
+                  <FeaturedCard story={featured} isLoading={loading} />
+
+                  {/* Latest Stories Grid */}
+                  <section aria-label="Latest stories">
+                    <div className="section-header">
+                      <span className="section-label">Latest</span>
+                      <div className="section-line" />
+                    </div>
+
+                    <div className="cards-grid">
+                      {grid.map((story) => (
+                        <GridCard
+                          key={story.id}
+                          story={story}
+                          onClick={() => {
+                            // Track analytics
+                            console.log('Story clicked:', story.id);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
+            </section>
+          </div>
+
+          {/* Sidebar */}
+          <aside className="sidebar" role="complementary">
+            <AIPulse stories={grid} />
+            <TrendingPanel stories={grid} />
+            <Newsletter />
+          </aside>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <Footer />
+    </div>
+  );
+}
+
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
 
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -636,27 +752,58 @@ function Navbar({ activeCategory, setActiveCategory }: any) {
 }
 
 /* ---- Ticker ---- */
-const tickerItems = [
-  { label: "NIFTY 50", value: "24,312 ▲ 0.4%" },
-  { label: "USD/INR", value: "83.62 ▼ 0.1%" },
-  { label: "BRENT", value: "$97.40 ▲ 1.8%" },
-  { label: "GOLD", value: "$2,348 ▲ 0.6%" },
-  { label: "S&P 500", value: "5,218 ▼ 0.3%" },
+const initialTickerItems = [
+  { label: "NIFTY 50", value: "24,312 \u25B2 0.4%" },
+  { label: "USD/INR", value: "83.62 \u25BC 0.1%" },
+  { label: "BRENT", value: "$97.40 \u25B2 1.8%" },
+  { label: "GOLD", value: "$2,348 \u25B2 0.6%" },
+  { label: "S&P 500", value: "5,218 \u25BC 0.3%" },
 ];
+
 function Ticker() {
-  const doubled = [...tickerItems, ...tickerItems];
+  const [items, setItems] = useState(initialTickerItems);
+
+  useEffect(() => {
+    async function fetchTicker() {
+      try {
+        const res = await fetch('/api/ticker', { 
+          cache: 'force-cache',
+          next: { revalidate: 3600 }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.ticker && Array.isArray(data.ticker)) {
+          setItems(data.ticker);
+        }
+      } catch (err) {
+        console.error("Failed to update ticker:", err);
+      }
+    }
+
+    // Fetch once on mount only - no polling
+    fetchTicker();
+  }, []);
+
+  const doubled = [...items, ...items];
+
   return (
     <div className="ticker">
       <div className="ticker-label">MARKETS</div>
       <div className="ticker-track">
         <div className="ticker-inner">
-          {doubled.map((t, i) => (
-            <div className="ticker-item" key={i}>
-              <span style={{ color: "var(--muted)" }}>{t.label}</span>
-              <span>{t.value}</span>
-              <span className="ticker-sep">·</span>
-            </div>
-          ))}
+          {doubled.map((t, i) => {
+            const isUp = t.value.includes('\u25B2');
+            const isDown = t.value.includes('\u25BC');
+            const valueColor = isUp ? '#22c55e' : isDown ? '#ef4444' : 'var(--text)';
+            
+            return (
+              <div className="ticker-item" key={i}>
+                <span style={{ color: "var(--muted)" }}>{t.label}</span>
+                <span style={{ color: valueColor }}>{t.value}</span>
+                <span className="ticker-sep">·</span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
